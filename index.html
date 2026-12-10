@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Smart Meal Planning — Interactive Prototype</title>
+  <title>Time2Cook — Smart Meal Planning v1.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -243,8 +243,22 @@
     // =========================================================================
     // 1. APPLICATION STATE & MOCK DATA
     // =========================================================================
-    // Reference "Today" is 26 Nov 2026 so initial pantry dates match the scenario
-    const TODAY_STR = '2026-11-26';
+    // Use the device's local date so the demo pantry remains realistic after deployment.
+    function localDateISO(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function dateOffsetISO(days) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() + days);
+      return localDateISO(d);
+    }
+
+    const TODAY_STR = localDateISO();
 
     const PANTRY_CATEGORIES = [
       {
@@ -292,9 +306,9 @@
     ];
 
     const BARCODE_SAMPLES = [
-      { name: 'Pasta', quantity: '500 g', category: 'Grains & Staples', dateType: 'Best before', expiryDate: '2027-06-15', storage: 'Pantry', barcode: '7310865001234' },
-      { name: 'Oat Milk', quantity: '1 litre', category: 'Dairy Products', dateType: 'Best before', expiryDate: '2026-12-08', storage: 'Refrigerator', barcode: '7394376616013' },
-      { name: 'Cheddar Cheese', quantity: '250 g', category: 'Dairy Products', dateType: 'Use by', expiryDate: '2026-12-04', storage: 'Refrigerator', barcode: '7311041019822' }
+      { name: 'Pasta', quantity: '500 g', category: 'Grains & Staples', dateType: 'Best before', expiryDate: dateOffsetISO(180), storage: 'Pantry', barcode: '7310865001234' },
+      { name: 'Oat Milk', quantity: '1 litre', category: 'Dairy Products', dateType: 'Best before', expiryDate: dateOffsetISO(5), storage: 'Refrigerator', barcode: '7394376616013' },
+      { name: 'Cheddar Cheese', quantity: '250 g', category: 'Dairy Products', dateType: 'Use by', expiryDate: dateOffsetISO(3), storage: 'Refrigerator', barcode: '7311041019822' }
     ];
 
     const DAYS = [
@@ -317,8 +331,18 @@
         darkMode: false,
         textSize: 'M', // 'S' | 'M' | 'L'
         expiryReminders: true,
-        mealPlanReminders: true
+        mealPlanReminders: true,
+        expiryReminderFrequency: 'daily',
+        expiryReminderWeekday: 'MON',
+        expiryReminderDate: localDateISO(),
+        expiryReminderTime: '08:00',
+        mealPlanReminderFrequency: 'daily',
+        mealPlanReminderWeekday: 'MON',
+        mealPlanReminderDate: localDateISO(),
+        mealPlanReminderTime: '17:00'
       },
+
+      reminderLastSent: { expiry: '', meal: '' },
 
       // Pantry State (each pack has its own expiry date)
       pantrySort: 'expiring', // 'expiring' | 'name' | 'category' | 'recent'
@@ -326,17 +350,22 @@
       manualPrefillCategory: 'Vegetables',
       nextPantryId: 6,
       pantry: [
-        { id: 1, name: 'Spinach', quantity: '1 pack', category: 'Vegetables', dateType: 'Best before', expiryDate: '2026-11-27', storage: 'Refrigerator', addedOrder: 1 },
-        { id: 2, name: 'Spinach', quantity: '1 pack', category: 'Vegetables', dateType: 'Best before', expiryDate: '2026-11-30', storage: 'Refrigerator', addedOrder: 2 },
-        { id: 3, name: 'Tomatoes', quantity: '4 pieces', category: 'Vegetables', dateType: 'Best before', expiryDate: '2026-11-28', storage: 'Refrigerator', addedOrder: 3 },
-        { id: 4, name: 'Yoghurt', quantity: '500 g', category: 'Dairy Products', dateType: 'Best before', expiryDate: '2026-11-29', storage: 'Refrigerator', addedOrder: 4 },
-        { id: 5, name: 'Rice', quantity: '1 kg', category: 'Grains & Staples', dateType: 'Best before', expiryDate: '2026-12-10', storage: 'Pantry', addedOrder: 5 }
+        { id: 1, name: 'Spinach', quantity: '1 pack', category: 'Vegetables', dateType: 'Best before', expiryDate: dateOffsetISO(1), storage: 'Refrigerator', addedOrder: 1 },
+        { id: 2, name: 'Spinach', quantity: '1 pack', category: 'Vegetables', dateType: 'Best before', expiryDate: dateOffsetISO(4), storage: 'Refrigerator', addedOrder: 2 },
+        { id: 3, name: 'Tomatoes', quantity: '4 pieces', category: 'Vegetables', dateType: 'Best before', expiryDate: dateOffsetISO(2), storage: 'Refrigerator', addedOrder: 3 },
+        { id: 4, name: 'Yoghurt', quantity: '500 g', category: 'Dairy Products', dateType: 'Best before', expiryDate: dateOffsetISO(3), storage: 'Refrigerator', addedOrder: 4 },
+        { id: 5, name: 'Rice', quantity: '1 kg', category: 'Grains & Staples', dateType: 'Best before', expiryDate: dateOffsetISO(30), storage: 'Pantry', addedOrder: 5 }
       ],
       editingPantryId: null,
 
       // Receipt Scanning & Review State
       receiptScanning: false,
       receiptItems: [],
+      receiptFile: null,
+      receiptImageUrl: '',
+      receiptFileName: '',
+      receiptOcrStatus: '',
+      receiptOcrLanguage: 'eng',
       editingReceiptItemId: null,
       lastDeletedReceiptItem: null,
       receiptFeedback: null,
@@ -457,8 +486,54 @@
     };
 
     // =========================================================================
-    // 2. HELPER FUNCTIONS
+    // 2. HELPER FUNCTIONS & LOCAL PERSISTENCE
     // =========================================================================
+    const APP_STORAGE_KEY = 'smart-meal-planning-time2cook-v2';
+
+    function loadAppData() {
+      try {
+        const raw = localStorage.getItem(APP_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.settings && typeof saved.settings === 'object') state.settings = { ...state.settings, ...saved.settings };
+        if (Array.isArray(saved.pantry)) state.pantry = saved.pantry;
+        if (Array.isArray(saved.recipes)) state.recipes = saved.recipes;
+        if (saved.mealPlan && typeof saved.mealPlan === 'object') state.mealPlan = { ...state.mealPlan, ...saved.mealPlan };
+        if (Array.isArray(saved.shoppingList)) state.shoppingList = saved.shoppingList;
+        if (Number.isFinite(saved.nextPantryId)) state.nextPantryId = saved.nextPantryId;
+        if (Number.isFinite(saved.nextShopId)) state.nextShopId = saved.nextShopId;
+        if (saved.reminderLastSent && typeof saved.reminderLastSent === 'object') {
+          state.reminderLastSent = { ...state.reminderLastSent, ...saved.reminderLastSent };
+        }
+      } catch (error) {
+        console.warn('Could not load saved app data:', error);
+      }
+    }
+
+    function saveAppData() {
+      try {
+        const snapshot = {
+          settings: state.settings,
+          pantry: state.pantry,
+          recipes: state.recipes,
+          mealPlan: state.mealPlan,
+          shoppingList: state.shoppingList,
+          nextPantryId: state.nextPantryId,
+          nextShopId: state.nextShopId,
+          reminderLastSent: state.reminderLastSent
+        };
+        localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch (error) {
+        console.warn('Could not save app data in this browser:', error);
+      }
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
     function normalizeName(str) {
       return (str || '').trim().toLowerCase().replace(/s$/, '');
     }
@@ -862,8 +937,8 @@
                     <div class="flex items-center gap-2 min-w-0">
                       <span class="text-lg">${getEmojiForFood(item.name)}</span>
                       <div class="truncate">
-                        <span class="font-bold text-sm">${item.name}${packTag}</span>
-                        <span class="block text-[11px] font-semibold text-[#78716c] dark:text-[#a8a29e]">${item.quantity}</span>
+                        <span class="font-bold text-sm">${escapeHTML(item.name)}${packTag}</span>
+                        <span class="block text-[11px] font-semibold text-[#78716c] dark:text-[#a8a29e]">${escapeHTML(item.quantity)}</span>
                       </div>
                     </div>
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${urg.badgeClass} shrink-0">${urg.label}</span>
@@ -974,39 +1049,204 @@
     function renderScanReceipt() {
       return `
         <p class="text-xs font-bold text-[#5c5652] dark:text-[#c2bab2] text-center">
-          Position the grocery receipt inside the frame below.
+          Upload a receipt photo from your device, or use the sample receipt to explore the prototype.
         </p>
 
-        <!-- Simulated Camera Viewfinder -->
-        <div class="relative proto-card bg-[#1f2937] p-5 overflow-hidden">
-          <div class="relative mx-auto max-w-[230px] bg-[#fffdf8] text-[#262322] rounded-xl p-4 border-2 border-dashed border-[#78716c] font-mono text-xs space-y-1.5 shadow-md">
-            <div class="text-center font-extrabold border-b border-dashed border-[#a8a29e] pb-1.5">
-              GROCERY STORE RECEIPT
-            </div>
-            <div class="flex justify-between"><span>Spinach</span><span>1 pack</span></div>
-            <div class="flex justify-between"><span>Tomatoes</span><span>4 pcs</span></div>
-            <div class="flex justify-between"><span>Rice</span><span>1 kg</span></div>
-            <div class="flex justify-between"><span>Milk</span><span>1 litre</span></div>
-            <div class="flex justify-between"><span>Yoghurt</span><span>500 g</span></div>
-            <div class="text-center text-[10px] text-[#78716c] pt-1.5 border-t border-dashed border-[#a8a29e]">
-              Illustrative receipt preview
-            </div>
+        <section class="proto-card bg-white dark:bg-[#2b2826] p-4 space-y-3">
+          <label class="block text-xs font-extrabold uppercase">Add your receipt</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label for="receipt-camera-input" class="proto-btn-sm p-3 text-center bg-[#dcfce7] dark:bg-[#1c3d2a] text-[#14532d] dark:text-[#bbf7d0] text-xs cursor-pointer">
+              📷 Take a picture
+            </label>
+            <label for="receipt-gallery-input" class="proto-btn-sm p-3 text-center bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#bae6fd] text-xs cursor-pointer">
+              🖼️ Choose from device
+            </label>
           </div>
+          <input id="receipt-camera-input" type="file" accept="image/*" capture="environment"
+            onchange="handleReceiptFileSelected(event)" class="hidden" />
+          <input id="receipt-gallery-input" type="file" accept="image/*"
+            onchange="handleReceiptFileSelected(event)" class="hidden" />
+          <p class="text-[10px] font-semibold text-[#78716c] dark:text-[#a8a29e]">Take a new photo with your phone camera, or select an existing receipt image from Photos / Files.</p>
+          <label for="receipt-ocr-language" class="block text-xs font-extrabold uppercase mt-2">Receipt language</label>
+          <select id="receipt-ocr-language" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white dark:bg-[#2f2c2a]">
+            <option value="eng" ${state.receiptOcrLanguage === 'swe' ? '' : 'selected'}>English</option>
+            <option value="swe" ${state.receiptOcrLanguage === 'swe' ? 'selected' : ''}>Swedish</option>
+          </select>
+          ${state.receiptImageUrl ? `
+            <div class="space-y-2">
+              <img src="${state.receiptImageUrl}" alt="Selected grocery receipt" class="w-full max-h-64 object-contain rounded-xl border-2 border-dashed border-[#a8a29e] bg-white" />
+              <p class="text-[11px] font-bold text-[#5c5652] dark:text-[#c2bab2]">Selected: ${escapeHTML(state.receiptFileName)}</p>
+            </div>
+          ` : `
+            <div class="rounded-xl border-2 border-dashed border-[#a8a29e] bg-[#f5f5f4] dark:bg-[#2f2c2a] p-5 text-center space-y-1">
+              <div class="text-3xl">🧾</div>
+              <p class="text-xs font-bold">No receipt photo selected</p>
+              <p class="text-[11px] text-[#78716c] dark:text-[#a8a29e]">Use ‘Take a picture’ for the camera or ‘Choose from device’ for an existing photo.</p>
+            </div>
+          `}
+          ${state.receiptOcrStatus ? `<p id="receipt-ocr-status" role="status" class="text-xs font-bold text-[#14532d] dark:text-[#bbf7d0]">${escapeHTML(state.receiptOcrStatus)}</p>` : ''}
+          <button onclick="processUploadedReceipt()" ${(!state.receiptFile || state.receiptScanning) ? 'disabled' : ''}
+            class="w-full proto-btn py-3 bg-[#4ade80] text-[#14532d] text-sm ${(!state.receiptFile || state.receiptScanning) ? 'opacity-50 cursor-not-allowed' : ''}">
+            ${state.receiptScanning ? '⏳ Reading receipt photo…' : '✨ Recognise items from photo'}
+          </button>
+          <p class="text-[10px] font-semibold text-[#78716c] dark:text-[#a8a29e]">Text recognition is best-effort. Always check product names, quantities and dates before saving.</p>
+        </section>
 
-          ${state.receiptScanning ? `
-            <div class="scan-laser absolute left-4 right-4 h-1 bg-[#4ade80] shadow-[0_0_12px_#4ade80] rounded-full"></div>
-          ` : ''}
-        </div>
-
+        <div class="text-center text-[11px] font-extrabold text-[#78716c] dark:text-[#a8a29e]">— OR —</div>
         <button onclick="processSimulatedReceipt()" ${state.receiptScanning ? 'disabled' : ''}
-          class="w-full proto-btn py-3.5 bg-[#4ade80] text-[#14532d] text-base ${state.receiptScanning ? 'opacity-70' : ''}">
-          ${state.receiptScanning ? '⏳ Scanning Receipt...' : '📷 Scan / Process Receipt'}
+          class="w-full proto-btn py-3.5 bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#e0f2fe] text-sm ${state.receiptScanning ? 'opacity-60' : ''}">
+          🧾 Use Sample Receipt
         </button>
-
-        <p class="text-[11px] font-bold text-center text-[#78716c] dark:text-[#a8a29e]">
-          Demo mode: scanning is simulated so you can test reviewing, editing, and deleting items.
-        </p>
+        <button onclick="openAddManualWithCategory('Vegetables')" class="w-full proto-btn-sm py-2.5 bg-white dark:bg-[#2f2c2a] text-xs">
+          Enter ingredients manually instead
+        </button>
       `;
+    }
+
+    function handleReceiptFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('Please choose an image file (JPG, PNG or HEIC if supported).');
+        return;
+      }
+      if (file.size > 12 * 1024 * 1024) {
+        showToast('Please choose a receipt image smaller than 12 MB.');
+        return;
+      }
+      if (state.receiptImageUrl) URL.revokeObjectURL(state.receiptImageUrl);
+      state.receiptFile = file;
+      state.receiptFileName = file.name;
+      state.receiptImageUrl = URL.createObjectURL(file);
+      state.receiptOcrStatus = 'Photo ready. Select “Recognise items from photo” to read the receipt.';
+      render();
+    }
+
+    function loadTesseractLibrary() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (window.__time2cookTesseractPromise) return window.__time2cookTesseractPromise;
+      window.__time2cookTesseractPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.async = true;
+        script.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR library did not initialise.'));
+        script.onerror = () => reject(new Error('Could not load the OCR library. Check your internet connection.'));
+        document.head.appendChild(script);
+      });
+      return window.__time2cookTesseractPromise;
+    }
+
+    function guessIngredientCategory(name) {
+      const n = normalizeName(name);
+      if (/milk|mjölk|yoghurt|yogurt|ost|cheese|butter|smör|cream|grädde|egg|ägg|fil/.test(n)) return 'Dairy Products';
+      if (/spinach|spenat|tomat|onion|lök|garlic|vitlök|carrot|morot|potato|potatis|pepper|lettuce|sallad|cucumber|gurka|broccoli|kale/.test(n)) return 'Vegetables';
+      if (/apple|banana|orange|berry|lemon|pear|grape/.test(n)) return 'Fruits';
+      if (/chicken|beef|pork|fish|salmon|meat/.test(n)) return 'Meat & Poultry';
+      if (/rice|pasta|flour|oat|bread|cereal|oil|lentil|bean/.test(n)) return 'Grains & Staples';
+      return 'Other';
+    }
+
+    function parseReceiptTextToItems(text) {
+      const ignored = /^(total|subtotal|vat|tax|moms|summa|att betala|växel|kontant|kort|varor|kvitto|change|cash|card|visa|mastercard|receipt|thank you|balance|discount|store|address|date|time|terminal|approved|payment)\b/i;
+      const found = [];
+      const seen = new Set();
+      const lines = String(text || '').split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+
+      for (const [lineIndex, rawLine] of lines.entries()) {
+        // Receipt headers often contain store branding; don't mistake the first few lines for food.
+        if (lineIndex < 3 && /\b(store|market|supermarket|grocery|receipt|ica|coop|lidl|willys|hemköp|hemkop)\b/i.test(rawLine)) continue;
+        let line = rawLine.replace(/[^\p{L}\p{N}\s.,:;()/%+&'-]/gu, ' ').replace(/\s+/g, ' ').trim();
+        if (!line || ignored.test(line) || line.length < 3 || /^\d[\d\s.,/-]*$/.test(line)) continue;
+        if (/\b(?:org(?:anic)?|member|loyalty|welcome|cashier|receipt)\b/i.test(line) && line.length < 24) continue;
+
+        let quantity = '1 item';
+        const quantityMatch = line.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|pcs?|pieces?|packs?|bottles?|btl|each|cloves?|tbsp|tsp|st|pkt|förp)\b/i);
+        if (quantityMatch) {
+          quantity = `${quantityMatch[1].replace(',', '.')} ${quantityMatch[2]}`;
+          line = line.replace(quantityMatch[0], ' ');
+        } else {
+          const countMatch = line.match(/\b(\d+)\s*[x×]\s*/i);
+          if (countMatch) {
+            quantity = `${countMatch[1]} pieces`;
+            line = line.replace(countMatch[0], ' ');
+          }
+        }
+
+        // Remove a likely trailing unit price, but keep a product's weight/quantity above.
+        line = line.replace(/\s+\d+[,.]\d{2}\s*(?:kr|sek|eur|€)?$/i, ' ');
+        line = line.replace(/\s+(?:kr|sek|eur|€)\s*\d+[,.]\d{2}$/i, ' ');
+        line = line.replace(/^\d{4,}\s+/, '').replace(/\s+/g, ' ').trim();
+        line = line.replace(/^[^\p{L}]+|[^\p{L})]+$/gu, '').trim();
+        if (line.length < 2 || line.length > 48 || ignored.test(line)) continue;
+        if (/\b(total|subtotal|vat|tax|moms|discount|receipt|payment)\b/i.test(line)) continue;
+        const key = normalizeName(line);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        const category = guessIngredientCategory(line);
+        const storage = ['Vegetables', 'Dairy Products', 'Meat & Poultry'].includes(category) ? 'Refrigerator' : 'Pantry';
+        const defaultDays = storage === 'Refrigerator' ? 5 : 30;
+        found.push({
+          id: Date.now() + found.length,
+          name: line,
+          quantity,
+          category,
+          dateType: 'Best before',
+          expiryDate: dateOffsetISO(defaultDays),
+          storage
+        });
+        if (found.length >= 25) break;
+      }
+      return found;
+    }
+
+    async function processUploadedReceipt() {
+      if (!state.receiptFile) {
+        showToast('Choose a receipt photo first.');
+        return;
+      }
+      state.receiptScanning = true;
+      state.receiptOcrStatus = 'Loading text recognition…';
+      render();
+      try {
+        const Tesseract = await loadTesseractLibrary();
+        state.receiptOcrStatus = 'Reading receipt text…';
+        render();
+        const language = document.getElementById('receipt-ocr-language')?.value || state.receiptOcrLanguage || 'eng';
+        state.receiptOcrLanguage = language;
+        const result = await Tesseract.recognize(state.receiptFile, language, {
+          logger: message => {
+            if (message.status === 'recognizing text') {
+              const pct = Math.round((message.progress || 0) * 100);
+              state.receiptOcrStatus = `Reading receipt text… ${pct}%`;
+              const status = document.getElementById('receipt-ocr-status');
+              if (status) status.textContent = state.receiptOcrStatus;
+            }
+          }
+        });
+        const items = parseReceiptTextToItems(result.data.text);
+        state.receiptScanning = false;
+        state.receiptItems = items;
+        state.lastDeletedReceiptItem = null;
+        state.receiptFeedback = items.length
+          ? `Photo read complete: ${items.length} possible item${items.length === 1 ? '' : 's'} found. Check every quantity and packaging date.`
+          : 'No clear product lines were recognised. Add the products manually or try a clearer photo.';
+        navigate('review-receipt');
+        if (items.length) showToast(`✓ Found ${items.length} possible receipt items. Please review them.`);
+      } catch (error) {
+        console.error('Receipt OCR failed:', error);
+        state.receiptScanning = false;
+        state.receiptOcrStatus = error.message || 'Receipt recognition failed.';
+        render();
+        showToast('Could not read this photo. Try a clearer image or use manual entry.');
+      }
+    }
+
+    function clearReceiptUpload() {
+      if (state.receiptImageUrl) URL.revokeObjectURL(state.receiptImageUrl);
+      state.receiptFile = null;
+      state.receiptImageUrl = '';
+      state.receiptFileName = '';
+      state.receiptOcrStatus = '';
     }
 
     function processSimulatedReceipt() {
@@ -1015,17 +1255,17 @@
       setTimeout(() => {
         state.receiptScanning = false;
         state.lastDeletedReceiptItem = null;
-        state.receiptFeedback = null;
+        state.receiptFeedback = 'Sample receipt loaded. Check each item and packaging date before confirming.';
         state.receiptItems = [
-          { id: 101, name: 'Spinach', quantity: '1 pack', category: 'Vegetables', dateType: 'Best before', expiryDate: '2026-12-02', storage: 'Refrigerator' },
-          { id: 102, name: 'Tomatoes', quantity: '4 pieces', category: 'Vegetables', dateType: 'Best before', expiryDate: '2026-12-03', storage: 'Refrigerator' },
-          { id: 103, name: 'Rice', quantity: '1 kg', category: 'Grains & Staples', dateType: 'Best before', expiryDate: '2027-02-15', storage: 'Pantry' },
-          { id: 104, name: 'Milk', quantity: '1 litre', category: 'Dairy Products', dateType: 'Use by', expiryDate: '2026-12-05', storage: 'Refrigerator' },
-          { id: 105, name: 'Yoghurt', quantity: '500 g', category: 'Dairy Products', dateType: 'Best before', expiryDate: '2026-12-06', storage: 'Refrigerator' }
+          { id: Date.now() + 1, name: 'Spinach', quantity: '1 pack', category: 'Vegetables', dateType: 'Best before', expiryDate: dateOffsetISO(5), storage: 'Refrigerator' },
+          { id: Date.now() + 2, name: 'Tomatoes', quantity: '4 pieces', category: 'Vegetables', dateType: 'Best before', expiryDate: dateOffsetISO(6), storage: 'Refrigerator' },
+          { id: Date.now() + 3, name: 'Rice', quantity: '1 kg', category: 'Grains & Staples', dateType: 'Best before', expiryDate: dateOffsetISO(90), storage: 'Pantry' },
+          { id: Date.now() + 4, name: 'Milk', quantity: '1 litre', category: 'Dairy Products', dateType: 'Use by', expiryDate: dateOffsetISO(8), storage: 'Refrigerator' },
+          { id: Date.now() + 5, name: 'Yoghurt', quantity: '500 g', category: 'Dairy Products', dateType: 'Best before', expiryDate: dateOffsetISO(9), storage: 'Refrigerator' }
         ];
         navigate('review-receipt');
-        showToast('✓ 5 products recognised from receipt!', 'bg-[#4ade80] text-[#14532d]');
-      }, 800);
+        showToast('✓ Sample receipt loaded. Review before saving.', 'bg-[#4ade80] text-[#14532d]');
+      }, 500);
     }
 
     // --- 5.4 REVIEW RECEIPT (EDIT + DELETE BESIDE EVERY INGREDIENT) ---
@@ -1040,7 +1280,7 @@
 
         ${state.receiptFeedback ? `
           <div class="proto-card bg-[#dcfce7] dark:bg-[#1c3d2a] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-[#14532d] dark:text-[#bbf7d0]">
-            <span>${state.receiptFeedback}</span>
+            <span>${escapeHTML(state.receiptFeedback)}</span>
             ${state.lastDeletedReceiptItem ? `
               <button onclick="undoDeleteReceiptItem()" class="proto-btn-sm px-2.5 py-1 bg-[#fef08a] text-[#262322] text-xs shrink-0">
                 ↺ Undo
@@ -1064,12 +1304,12 @@
                 <div class="flex items-center gap-2.5 min-w-0">
                   <span class="text-2xl shrink-0">${getEmojiForFood(item.name)}</span>
                   <div class="min-w-0">
-                    <div class="font-bold text-sm truncate">${item.name}</div>
+                    <div class="font-bold text-sm truncate">${escapeHTML(item.name)}</div>
                     <div class="text-xs font-semibold text-[#5c5652] dark:text-[#b5ada6]">
-                      ${item.quantity} · ${formatShortDate(item.expiryDate)}
+                      ${escapeHTML(item.quantity)} · ${formatShortDate(item.expiryDate)}
                     </div>
                     <div class="text-[10px] font-bold text-[#78716c] dark:text-[#a8a29e]">
-                      ${item.category} · ${item.storage}
+                      ${escapeHTML(item.category)} · ${escapeHTML(item.storage)}
                     </div>
                   </div>
                 </div>
@@ -1121,13 +1361,13 @@
         <form onsubmit="saveReceiptItemEdit(event)" class="proto-card bg-[#e0f2fe] dark:bg-[#1a374d] p-4 space-y-3.5">
           <div>
             <label class="block text-xs font-extrabold uppercase mb-1">Ingredient</label>
-            <input id="er-name" type="text" required value="${item.name}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
+            <input id="er-name" type="text" required value="${escapeHTML(item.name)}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-extrabold uppercase mb-1">Quantity</label>
-              <input id="er-qty" type="text" required value="${item.quantity}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
+              <input id="er-qty" type="text" required value="${escapeHTML(item.quantity)}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
             </div>
             <div>
               <label class="block text-xs font-extrabold uppercase mb-1">Category</label>
@@ -1220,7 +1460,7 @@
             </div>
             <div>
               <label class="block text-xs font-extrabold uppercase mb-1">Expiry Date</label>
-              <input id="ar-date" type="date" required value="2026-12-05" class="proto-input w-full px-2 py-2 text-sm font-bold bg-white" />
+              <input id="ar-date" type="date" required value="${dateOffsetISO(7)}" class="proto-input w-full px-2 py-2 text-sm font-bold bg-white" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -1291,6 +1531,7 @@
       state.receiptItems = [];
       state.lastDeletedReceiptItem = null;
       state.receiptFeedback = null;
+      clearReceiptUpload();
       syncShoppingListWithPantry();
       navigate('pantry', { clearHistory: true });
       showToast(`🎉 Added ${count} item${count === 1 ? '' : 's'} to My Pantry!`, 'bg-[#4ade80] text-[#14532d]');
@@ -1403,7 +1644,7 @@
             </div>
             <div>
               <label class="block text-xs font-extrabold uppercase mb-1">Date on Packaging</label>
-              <input id="am-date" type="date" required value="2026-12-03" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
+              <input id="am-date" type="date" required value="${dateOffsetISO(7)}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
             </div>
           </div>
           <div>
@@ -1457,10 +1698,10 @@
                   <span>${item.name}</span>${packTag}
                 </div>
                 <div class="text-xs font-semibold text-[#5c5652] dark:text-[#b5ada6]">
-                  ${item.quantity} · ${item.storage} · ${item.category}
+                  ${escapeHTML(item.quantity)} · ${escapeHTML(item.storage)} · ${escapeHTML(item.category)}
                 </div>
                 <div class="text-[11px] font-bold text-[#78716c] dark:text-[#a8a29e] mt-0.5">
-                  ${item.dateType}: ${formatShortDate(item.expiryDate)}
+                  ${escapeHTML(item.dateType)}: ${formatShortDate(item.expiryDate)}
                 </div>
               </div>
             </div>
@@ -1634,13 +1875,13 @@
         <form onsubmit="savePantryItemEdit(event)" class="proto-card bg-[#e0f2fe] dark:bg-[#1a374d] p-4 space-y-3.5">
           <div>
             <label class="block text-xs font-extrabold uppercase mb-1">Ingredient</label>
-            <input id="ep-name" type="text" required value="${item.name}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
+            <input id="ep-name" type="text" required value="${escapeHTML(item.name)}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-extrabold uppercase mb-1">Quantity</label>
-              <input id="ep-qty" type="text" required value="${item.quantity}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
+              <input id="ep-qty" type="text" required value="${escapeHTML(item.quantity)}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" />
             </div>
             <div>
               <label class="block text-xs font-extrabold uppercase mb-1">Category</label>
@@ -1811,7 +2052,7 @@
                     <div class="flex items-center gap-2.5">
                       <span class="text-3xl">${r.emoji}</span>
                       <div>
-                        <h3 class="font-heading font-bold text-base">${r.title}</h3>
+                        <h3 class="font-heading font-bold text-base">${escapeHTML(r.title)}</h3>
                         <p class="text-xs font-bold text-[#5c5652] dark:text-[#b5ada6]">⏱️ ${r.prepTime} · 🍽️ ${r.baseServings} servings</p>
                       </div>
                     </div>
@@ -1821,11 +2062,11 @@
                     </button>
                   </div>
 
-                  <p class="text-xs font-semibold text-[#5c5652] dark:text-[#c2bab2]">${r.summary}</p>
+                  <p class="text-xs font-semibold text-[#5c5652] dark:text-[#c2bab2]">${escapeHTML(r.summary)}</p>
 
                   <div class="flex flex-wrap gap-1.5 text-[11px] font-extrabold">
-                    ${useSoonIngs.length > 0 ? `<span class="px-2 py-0.5 rounded-full bg-[#dcfce7] dark:bg-[#1c3d2a] text-[#166534] dark:text-[#86efac] border border-[#16a34a]/40">✓ Uses soon: ${useSoonIngs.join(', ')}</span>` : ''}
-                    ${missingIngs.length > 0 ? `<span class="px-2 py-0.5 rounded-full bg-[#ffedd5] dark:bg-[#4a2b14] text-[#9a3412] dark:text-[#fed7aa] border border-[#ea580c]/40">Needs: ${missingIngs.join(', ')}</span>` : `<span class="px-2 py-0.5 rounded-full bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#bae6fd]">✨ All ingredients at home!</span>`}
+                    ${useSoonIngs.length > 0 ? `<span class="px-2 py-0.5 rounded-full bg-[#dcfce7] dark:bg-[#1c3d2a] text-[#166534] dark:text-[#86efac] border border-[#16a34a]/40">✓ Uses soon: ${escapeHTML(useSoonIngs.join(', '))}</span>` : ''}
+                    ${missingIngs.length > 0 ? `<span class="px-2 py-0.5 rounded-full bg-[#ffedd5] dark:bg-[#4a2b14] text-[#9a3412] dark:text-[#fed7aa] border border-[#ea580c]/40">Needs: ${escapeHTML(missingIngs.join(', '))}</span>` : `<span class="px-2 py-0.5 rounded-full bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#bae6fd]">✨ All ingredients at home!</span>`}
                   </div>
 
                   <button onclick="openRecipeDetail('${r.id}')"
@@ -1883,7 +2124,7 @@
         <div class="proto-card bg-[#fef9c3] dark:bg-[#3d3519] p-4 flex items-center gap-3.5">
           <span class="text-4xl">${r.emoji}</span>
           <div>
-            <h2 class="font-heading font-bold text-lg">${r.title}</h2>
+            <h2 class="font-heading font-bold text-lg">${escapeHTML(r.title)}</h2>
             <p class="text-xs font-bold text-[#5c5652] dark:text-[#d6cfc7]">⏱️ ${r.prepTime} preparation · ${servings} servings</p>
           </div>
         </div>
@@ -1924,7 +2165,7 @@
               return `
                 <div class="flex items-center justify-between gap-2 py-1 border-b border-dashed border-[#e7e5e4] dark:border-[#44403c] last:border-none">
                   <div class="text-sm font-bold">
-                    ${getEmojiForFood(ing.name)} ${ing.name}
+                    ${getEmojiForFood(ing.name)} ${escapeHTML(ing.name)}
                     <span class="text-xs font-semibold text-[#78716c] dark:text-[#a8a29e]">(${scaledQty})</span>
                   </div>
                   ${rightTag}
@@ -1938,7 +2179,7 @@
         <section class="proto-card bg-white dark:bg-[#2b2826] p-4 space-y-2">
           <h3 class="font-heading font-bold text-base">Steps</h3>
           <ol class="list-decimal list-inside space-y-1.5 text-sm font-semibold text-[#44403c] dark:text-[#d6cfc7]">
-            ${r.steps.map(st => `<li>${st}</li>`).join('')}
+            ${r.steps.map(st => `<li>${escapeHTML(st)}</li>`).join('')}
           </ol>
         </section>
 
@@ -1981,7 +2222,7 @@
       if (!r) return;
       openModal(`
         <h3 class="font-heading font-bold text-lg mb-1">Add to Weekly Plan</h3>
-        <p class="text-xs font-semibold text-[#5c5652] dark:text-[#c2bab2] mb-3">Choose a day for <strong>${r.title}</strong>:</p>
+        <p class="text-xs font-semibold text-[#5c5652] dark:text-[#c2bab2] mb-3">Choose a day for <strong>${escapeHTML(r.title)}</strong>:</p>
         <div class="grid grid-cols-2 gap-2">
           ${DAYS.map(d => {
             const existing = state.mealPlan[d.key] ? state.recipes.find(x => x.id === state.mealPlan[d.key]) : null;
@@ -1989,7 +2230,7 @@
               <button onclick="assignRecipeToDay('${d.key}', '${recipeId}')"
                 class="proto-btn-sm p-2.5 text-left ${d.color}">
                 <div class="font-heading font-bold text-xs">${d.label}</div>
-                <div class="text-[10px] font-semibold truncate opacity-75">${existing ? existing.title : 'Empty slot'}</div>
+                <div class="text-[10px] font-semibold truncate opacity-75">${existing ? escapeHTML(existing.title) : 'Empty slot'}</div>
               </button>
             `;
           }).join('')}
@@ -2009,11 +2250,12 @@
     // --- 5.11 WEEKLY MEAL PLAN ---
     function renderPlanner() {
       return `
-        <div class="flex items-center justify-between">
-          <p class="text-xs font-bold text-[#5c5652] dark:text-[#c2bab2]">Plan meals for your household</p>
-          <button onclick="openRecipesWithFilter('use-soon')" class="text-xs font-extrabold underline text-[#0369a1] dark:text-[#7dd3fc]">
-            Browse Recipes
-          </button>
+        <div class="space-y-2.5">
+          <p class="text-xs font-bold text-[#5c5652] dark:text-[#c2bab2]">Plan meals for your household. Add a suggested recipe or create your own meal.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openRecipesWithFilter('use-soon')" class="proto-btn-sm py-2 bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#e0f2fe] text-xs">Browse Recipes</button>
+            <button onclick="openCustomMealForm('')" class="proto-btn-sm py-2 bg-[#4ade80] text-[#14532d] text-xs">＋ Create Custom Meal</button>
+          </div>
         </div>
 
         <div class="space-y-2.5">
@@ -2028,8 +2270,8 @@
                   </span>
                   ${recipe ? `
                     <button onclick="openRecipeDetail('${recipe.id}')" class="text-left min-w-0">
-                      <div class="font-heading font-bold text-sm truncate">${recipe.emoji} ${recipe.title}</div>
-                      <div class="text-[11px] font-semibold opacity-75">${recipe.prepTime} · Tap to view</div>
+                      <div class="font-heading font-bold text-sm truncate">${recipe.emoji} ${escapeHTML(recipe.title)}</div>
+                      <div class="text-[11px] font-semibold opacity-75">${escapeHTML(recipe.prepTime)} · ${recipe.isCustom ? 'Your custom meal' : 'Tap to view'}</div>
                     </button>
                   ` : `
                     <span class="text-xs font-bold opacity-65 italic">No meal planned yet</span>
@@ -2067,14 +2309,68 @@
               class="w-full proto-card bg-white dark:bg-[#2f2c2a] p-3 flex items-center gap-3 text-left">
               <span class="text-2xl">${r.emoji}</span>
               <div>
-                <div class="font-heading font-bold text-sm">${r.title}</div>
-                <div class="text-[11px] font-semibold opacity-75">${r.prepTime}</div>
+                <div class="font-heading font-bold text-sm">${escapeHTML(r.title)}</div>
+                <div class="text-[11px] font-semibold opacity-75">${escapeHTML(r.prepTime)}</div>
               </div>
             </button>
           `).join('')}
         </div>
-        <button onclick="closeModal()" class="w-full proto-btn py-2 mt-3 bg-white dark:bg-[#2f2c2a] text-xs">Cancel</button>
+        <button onclick="openCustomMealForm('${dayKey}')" class="w-full proto-btn py-2.5 mt-3 bg-[#4ade80] text-[#14532d] text-xs">＋ Create a Custom Meal for ${dayKey}</button>
+        <button onclick="closeModal()" class="w-full proto-btn py-2 mt-2 bg-white dark:bg-[#2f2c2a] text-xs">Cancel</button>
       `);
+    }
+
+    function parseCustomMealIngredients(raw) {
+      return String(raw || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).map(line => {
+        const match = line.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|pieces?|pcs|packs?|bottles?|tbsp|tsp|cloves?)$/i);
+        if (!match) return { name: line, amount: 1, unit: 'item' };
+        return { name: match[1].trim(), amount: Number(match[2].replace(',', '.')), unit: match[3] };
+      });
+    }
+
+    function openCustomMealForm(dayKey = '') {
+      const dayOptions = `<option value="" ${dayKey ? '' : 'selected'} disabled>Choose a day…</option>` + DAYS.map(d => `<option value="${d.key}" ${dayKey === d.key ? 'selected' : ''}>${d.label}</option>`).join('');
+      openModal(`
+        <h3 class="font-heading font-bold text-lg mb-1">Create Your Own Meal</h3>
+        <p class="text-xs font-semibold text-[#5c5652] dark:text-[#c2bab2] mb-3">Add a meal that is not already in the recipe collection.</p>
+        <form onsubmit="saveCustomMeal(event)" class="space-y-3">
+          <div><label class="block text-xs font-extrabold uppercase mb-1">Meal name</label><input id="cm-title" required maxlength="60" placeholder="e.g. Eunice's vegetable wrap" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-extrabold uppercase mb-1">Preparation time (minutes)</label><input id="cm-time" type="number" min="1" max="300" value="25" required class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" /></div>
+            <div><label class="block text-xs font-extrabold uppercase mb-1">Servings</label><input id="cm-servings" type="number" min="1" max="12" value="4" required class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" /></div>
+          </div>
+          <div><label class="block text-xs font-extrabold uppercase mb-1">Ingredients</label><textarea id="cm-ingredients" required rows="3" placeholder="Spinach 1 pack, Rice 300 g, Tomatoes 2 pieces" class="proto-input w-full px-3 py-2 text-sm font-semibold bg-white"></textarea><p class="text-[10px] font-semibold text-[#78716c] mt-1">Separate items with commas or new lines. Add quantities where known, for example Rice 300 g.</p></div>
+          <div><label class="block text-xs font-extrabold uppercase mb-1">Preparation steps (optional)</label><textarea id="cm-steps" rows="3" placeholder="Chop the vegetables…&#10;Cook and combine…" class="proto-input w-full px-3 py-2 text-sm font-semibold bg-white"></textarea></div>
+          <div><label class="block text-xs font-extrabold uppercase mb-1">Add to which day?</label><select id="cm-day" required class="proto-input w-full px-3 py-2 text-sm font-bold bg-white">${dayOptions}</select></div>
+          <div class="flex gap-2 pt-1"><button type="button" onclick="closeModal()" class="flex-1 proto-btn py-2 bg-white dark:bg-[#2f2c2a] text-sm">Cancel</button><button type="submit" class="flex-1 proto-btn py-2 bg-[#4ade80] text-[#14532d] text-sm">Save & Add to Plan</button></div>
+        </form>
+      `);
+    }
+
+    function saveCustomMeal(event) {
+      event.preventDefault();
+      const title = document.getElementById('cm-title').value.trim();
+      const prepMinutes = Number(document.getElementById('cm-time').value);
+      const servings = Number(document.getElementById('cm-servings').value);
+      const ingredients = parseCustomMealIngredients(document.getElementById('cm-ingredients').value);
+      const stepsText = document.getElementById('cm-steps').value.trim();
+      const dayKey = document.getElementById('cm-day').value;
+      if (!title || !ingredients.length || !DAYS.some(d => d.key === dayKey) || prepMinutes < 1 || servings < 1) {
+        showToast('Please complete the meal name, time, servings, ingredients and day.');
+        return;
+      }
+      const id = `custom-${Date.now()}`;
+      state.recipes.push({
+        id, title, emoji: '🍽️', prepTime: `${prepMinutes} min`, baseServings: servings,
+        saved: false, isCustom: true, summary: 'A meal created by you for your household.',
+        ingredients,
+        steps: stepsText ? stepsText.split(/\n+/).map(x => x.trim()).filter(Boolean) : ['Prepare the listed ingredients.', 'Cook and combine them using your preferred method.', 'Serve and enjoy.']
+      });
+      state.mealPlan[dayKey] = id;
+      state.recipeServings[id] = servings;
+      closeModal();
+      render();
+      showToast(`✓ ${title} added to ${dayKey}'s meal plan!`, 'bg-[#4ade80] text-[#14532d]');
     }
 
     function removeMealFromDay(dayKey) {
@@ -2089,94 +2385,167 @@
       const selectedCount = state.shoppingList.filter(i => i.checked).length;
 
       return `
-        <!-- Top Action Bar: Reset & Clear Selected -->
         <div class="proto-card bg-[#fef9c3] dark:bg-[#3d3519] p-3.5 space-y-2.5">
           <div class="flex items-center justify-between text-xs font-extrabold">
             <span>🛒 ${state.shoppingList.length} item${state.shoppingList.length === 1 ? '' : 's'} to buy</span>
-            <span class="px-2 py-0.5 rounded-full bg-white/80 dark:bg-black/30 border border-[#2c2a29]/30">
-              ${selectedCount} selected
-            </span>
+            <span class="px-2 py-0.5 rounded-full bg-white/80 dark:bg-black/30 border border-[#2c2a29]/30">${selectedCount} selected as purchased</span>
           </div>
-
           <div class="grid grid-cols-2 gap-2">
-            <button onclick="resetShoppingSelection()" ${selectedCount === 0 ? 'disabled' : ''}
-              class="proto-btn-sm py-2 px-3 bg-white dark:bg-[#2b2826] text-xs ${selectedCount === 0 ? 'opacity-50 cursor-not-allowed' : ''}">
-              ↺ Reset Selection
-            </button>
-            <button onclick="clearSelectedShoppingItems()" ${selectedCount === 0 ? 'disabled' : ''}
-              class="proto-btn-sm py-2 px-3 bg-[#4ade80] text-[#14532d] text-xs ${selectedCount === 0 ? 'opacity-50 cursor-not-allowed' : ''}">
-              ✓ Clear Selected
-            </button>
+            <button onclick="resetShoppingSelection()" ${selectedCount === 0 ? 'disabled' : ''} class="proto-btn-sm py-2 px-3 bg-white dark:bg-[#2b2826] text-xs ${selectedCount === 0 ? 'opacity-50 cursor-not-allowed' : ''}">↺ Reset Selection</button>
+            <button onclick="clearSelectedShoppingItems()" ${selectedCount === 0 ? 'disabled' : ''} class="proto-btn-sm py-2 px-3 bg-[#4ade80] text-[#14532d] text-xs ${selectedCount === 0 ? 'opacity-50 cursor-not-allowed' : ''}">✓ Clear Purchased</button>
           </div>
         </div>
 
-        <!-- Feedback Banner (after Clear Selected or Reset) -->
         ${state.shoppingBanner ? `
           <div class="proto-card bg-[#dcfce7] dark:bg-[#1c3d2a] p-3.5 space-y-2 text-xs font-bold text-[#14532d] dark:text-[#bbf7d0]">
-            <div>${state.shoppingBanner.text}</div>
-            ${state.shoppingBanner.showScanBtn ? `
-              <button onclick="openScanReceiptScreen()" class="proto-btn-sm px-3 py-1.5 bg-[#fef08a] text-[#262322] text-xs">
-                📷 Scan Receipt to Update Pantry
-              </button>
-            ` : ''}
+            <div>${escapeHTML(state.shoppingBanner.text)}</div>
+            ${state.shoppingBanner.showScanBtn ? `<button onclick="openScanReceiptScreen()" class="proto-btn-sm px-3 py-1.5 bg-[#fef08a] text-[#262322] text-xs">📷 Scan Receipt to Update Pantry</button>` : ''}
           </div>
         ` : ''}
 
-        <!-- Friendly Exclusion Note -->
         <div class="rounded-2xl bg-[#e0f2fe] dark:bg-[#1a374d] border-2 border-dashed border-[#0284c7] px-3.5 py-2.5 text-xs font-bold text-[#0c4a6e] dark:text-[#bae6fd]">
-          💡 Ingredients already in your pantry are automatically excluded. Check off items as you buy them!
+          💡 Ingredients already in your pantry are automatically excluded. Use Replace if you prefer a different ingredient for a planned meal.
         </div>
 
-        <!-- Shopping Items -->
         ${state.shoppingList.length === 0 ? `
           <div class="proto-card bg-white dark:bg-[#2b2826] p-6 text-center space-y-2">
-            <div class="text-3xl">🎉</div>
-            <p class="font-heading font-bold">Your shopping list is all clear!</p>
+            <div class="text-3xl">🎉</div><p class="font-heading font-bold">Your shopping list is all clear!</p>
             <p class="text-xs font-semibold text-[#5c5652] dark:text-[#b5ada6]">Add an item below or regenerate from your weekly meal plan.</p>
           </div>
         ` : `
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             ${state.shoppingList.map(item => `
-              <button onclick="toggleShoppingItem(${item.id})"
-                class="w-full proto-card p-3.5 flex items-center justify-between text-left transition-all ${
-                  item.checked
-                    ? 'bg-[#dcfce7] dark:bg-[#1c3d2a] opacity-85'
-                    : 'bg-white dark:bg-[#2b2826]'
-                }">
-                <div class="flex items-center gap-3 min-w-0">
-                  <span class="w-6 h-6 rounded-lg border-2 border-[#2c2a29] dark:border-[#78716c] flex items-center justify-center font-extrabold text-sm shrink-0 ${
-                    item.checked ? 'bg-[#22c55e] text-white' : 'bg-white dark:bg-[#232120]'
-                  }">
-                    ${item.checked ? '✓' : ''}
-                  </span>
-                  <div class="min-w-0">
-                    <div class="font-bold text-sm truncate ${item.checked ? 'line-through text-[#5c5652] dark:text-[#86efac]' : ''}">
-                      ${getEmojiForFood(item.name)} ${item.name}
-                    </div>
-                    <div class="text-xs font-semibold text-[#5c5652] dark:text-[#b5ada6]">${item.quantity}</div>
-                  </div>
+              <div class="proto-card p-3 bg-white dark:bg-[#2b2826] space-y-2">
+                <div class="flex items-center gap-2">
+                  <button onclick="toggleShoppingItem(${item.id})" aria-pressed="${!!item.checked}" class="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl p-1 ${item.checked ? 'bg-[#dcfce7] dark:bg-[#1c3d2a]' : ''}">
+                    <span class="w-6 h-6 rounded-lg border-2 border-[#2c2a29] dark:border-[#78716c] flex items-center justify-center font-extrabold text-sm shrink-0 ${item.checked ? 'bg-[#22c55e] text-white' : 'bg-white dark:bg-[#232120]'}">${item.checked ? '✓' : ''}</span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block font-bold text-sm truncate ${item.checked ? 'line-through text-[#5c5652] dark:text-[#86efac]' : ''}">${getEmojiForFood(item.name)} ${escapeHTML(item.name)}</span>
+                      <span class="block text-xs font-semibold text-[#5c5652] dark:text-[#b5ada6]">${escapeHTML(item.quantity || '1 item')}</span>
+                      ${item.replaces ? `<span class="block text-[10px] font-bold text-[#0369a1] dark:text-[#7dd3fc]">Replaces ${escapeHTML(item.replaces)}</span>` : ''}
+                    </span>
+                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${item.checked ? 'bg-white/80 text-[#166534]' : 'text-[#78716c]'}">${item.checked ? 'Bought' : 'To buy'}</span>
+                  </button>
+                  <button onclick="openReplaceShoppingItemModal(${item.id})" ${item.checked ? 'disabled' : ''} class="proto-btn-sm px-2.5 py-2 bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#bae6fd] text-[11px] shrink-0 ${item.checked ? 'opacity-40 cursor-not-allowed' : ''}">↔ Replace</button>
                 </div>
-                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${item.checked ? 'bg-white/80 text-[#166534]' : 'text-[#78716c]'}">
-                  ${item.checked ? 'Bought' : 'Tap to buy'}
-                </span>
-              </button>
+              </div>
             `).join('')}
           </div>
         `}
 
-        <!-- Quick Add Item -->
         <form onsubmit="addQuickShoppingItem(event)" class="flex gap-2">
-          <input id="quick-shop-input" type="text" placeholder="+ Add item (e.g. Apples)"
-            class="proto-input flex-1 px-3 py-2 text-sm font-semibold bg-white dark:bg-[#2f2c2a]" />
+          <input id="quick-shop-input" type="text" placeholder="+ Add item (e.g. Apples)" class="proto-input flex-1 px-3 py-2 text-sm font-semibold bg-white dark:bg-[#2f2c2a]" />
           <button type="submit" class="proto-btn px-4 py-2 bg-[#fed7aa] text-[#7c2d12] text-sm">Add</button>
         </form>
-
-        <!-- Regenerate from Meal Plan -->
-        <button onclick="regenerateShoppingFromPlan()"
-          class="w-full proto-btn py-3 bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#e0f2fe] text-sm">
-          🔄 Regenerate from Meal Plan
-        </button>
+        <button onclick="regenerateShoppingFromPlan()" class="w-full proto-btn py-3 bg-[#e0f2fe] dark:bg-[#1a374d] text-[#0c4a6e] dark:text-[#e0f2fe] text-sm">🔄 Regenerate from Meal Plan</button>
       `;
+    }
+
+    const REPLACEMENT_SUGGESTIONS = {
+      onion: ['Spring onions', 'Shallots', 'Leeks', 'Onion powder'],
+      'cooking oil': ['Olive oil', 'Rapeseed oil', 'Sunflower oil', 'Butter'],
+      garlic: ['Garlic powder', 'Shallots', 'Spring onions'],
+      spinach: ['Kale', 'Swiss chard', 'Rocket'],
+      tomato: ['Cherry tomatoes', 'Tinned tomatoes', 'Red pepper'],
+      milk: ['Oat milk', 'Soy milk', 'Lactose-free milk'],
+      yoghurt: ['Greek yoghurt', 'Crème fraîche', 'Sour cream'],
+      pasta: ['Rice noodles', 'Couscous', 'Rice']
+    };
+
+    function openReplaceShoppingItemModal(id) {
+      const item = state.shoppingList.find(i => i.id === id);
+      if (!item) return;
+      const key = normalizeName(item.name);
+      const suggestions = REPLACEMENT_SUGGESTIONS[key] || ['A similar seasonal vegetable', 'A pantry staple', 'Another ingredient'];
+      openModal(`
+        <h3 class="font-heading font-bold text-lg mb-1">Replace Ingredient</h3>
+        <p class="text-xs font-semibold text-[#5c5652] dark:text-[#c2bab2] mb-3">Choose an alternative for <strong>${escapeHTML(item.name)}</strong>. The shopping-list quantity is kept unless you change it.</p>
+        <div class="space-y-3">
+          <div><label class="block text-xs font-extrabold uppercase mb-1">Suggested alternative</label>
+            <select id="replace-suggestion" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white"><option value="">Choose a suggestion…</option>${suggestions.map(x => `<option value="${escapeHTML(x)}">${escapeHTML(x)}</option>`).join('')}</select>
+          </div>
+          <div><label class="block text-xs font-extrabold uppercase mb-1">Or enter another ingredient</label><input id="replace-custom-name" maxlength="60" placeholder="Type an alternative ingredient" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" /></div>
+          <div><label class="block text-xs font-extrabold uppercase mb-1">Quantity</label><input id="replace-quantity" value="${escapeHTML(item.quantity || '1 item')}" class="proto-input w-full px-3 py-2 text-sm font-bold bg-white" /></div>
+          <p class="text-[11px] font-semibold text-[#78716c]">If the alternative is already in your pantry or shopping list, the app avoids creating a duplicate.</p>
+          <p id="replace-feedback" role="status" class="text-[11px] font-bold text-[#14532d] dark:text-[#bbf7d0]" aria-live="polite"></p>
+          <div class="flex gap-2"><button type="button" onclick="closeModal()" class="flex-1 proto-btn py-2 bg-white dark:bg-[#2f2c2a] text-sm">Cancel</button><button type="button" onclick="saveShoppingReplacement(${id})" class="flex-1 proto-btn py-2 bg-[#4ade80] text-[#14532d] text-sm">Replace Ingredient</button></div>
+        </div>
+      `);
+    }
+
+    function saveShoppingReplacement(id) {
+      // Called directly from the modal button, not through form submission.
+      const item = state.shoppingList.find(i => String(i.id) === String(id));
+      if (!item) {
+        showToast('This shopping-list item could not be found. Please reopen Replace.');
+        closeModal();
+        return;
+      }
+
+      const suggestedEl = document.getElementById('replace-suggestion');
+      const customEl = document.getElementById('replace-custom-name');
+      const quantityEl = document.getElementById('replace-quantity');
+      const suggested = suggestedEl ? suggestedEl.value.trim() : '';
+      const custom = customEl ? customEl.value.trim() : '';
+      const replacement = custom || suggested;
+      const quantity = quantityEl ? quantityEl.value.trim() : '';
+      const feedback = document.getElementById('replace-feedback');
+
+      if (!replacement) {
+        if (feedback) feedback.textContent = 'Please choose an alternative or type an ingredient name.';
+        showToast('Choose a suggested alternative or type one.');
+        return;
+      }
+      if (normalizeName(replacement) === normalizeName(item.name)) {
+        if (feedback) feedback.textContent = 'Choose a different ingredient from the original.';
+        showToast('Choose a different ingredient.');
+        return;
+      }
+
+      const originalName = item.name;
+      const alreadyInPantry = isIngredientInPantry(replacement);
+      const alreadyListed = state.shoppingList.find(x => x.id !== item.id && normalizeName(x.name) === normalizeName(replacement));
+
+      if (alreadyInPantry) {
+        state.shoppingList = state.shoppingList.filter(x => x.id !== item.id);
+        state.shoppingBanner = {
+          text: `${replacement} is already in your pantry, so ${originalName} was removed from the shopping list.`,
+          showScanBtn: false
+        };
+        closeModal();
+        render();
+        showToast(`${replacement} is already in your pantry.`);
+        return;
+      }
+
+      if (alreadyListed) {
+        // Avoid a duplicate: replace the old row with the existing alternative row.
+        alreadyListed.quantity = quantity || alreadyListed.quantity || item.quantity || '1 item';
+        alreadyListed.checked = false;
+        alreadyListed.replaces = originalName;
+        state.shoppingList = state.shoppingList.filter(x => x.id !== item.id);
+        state.shoppingBanner = {
+          text: `${originalName} was replaced by ${replacement}, which was already on your shopping list. No duplicate was created.`,
+          showScanBtn: false
+        };
+        closeModal();
+        render();
+        showToast(`✓ Updated the existing ${replacement} entry.`);
+        return;
+      }
+
+      item.name = replacement;
+      item.quantity = quantity || item.quantity || '1 item';
+      item.checked = false;
+      item.replaces = originalName;
+      state.shoppingBanner = {
+        text: `${originalName} was replaced with ${replacement}. The replacement is now on your shopping list.`,
+        showScanBtn: false
+      };
+      closeModal();
+      saveAppData();
+      render();
+      showToast(`✓ Replaced ${originalName} with ${replacement}.`);
     }
 
     function toggleShoppingItem(id) {
@@ -2265,6 +2634,44 @@
     }
 
     // --- 5.13 USER SETTINGS ---
+    function renderReminderSchedule(type, title, description, enabled, frequency, weekday, customDate, time) {
+      const prefix = type === 'expiry' ? 'expiryReminder' : 'mealPlanReminder';
+      const weekdayOptions = DAYS.map(day => `<option value="${day.key}" ${weekday === day.key ? 'selected' : ''}>${day.label}</option>`).join('');
+      return `
+        <section class="p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl">${type === 'expiry' ? '⏰' : '📅'}</span>
+              <div class="min-w-0"><div class="font-heading font-bold text-sm">${title}</div><div class="text-[11px] font-semibold text-[#5c5652] dark:text-[#b5ada6]">${description}</div></div>
+            </div>
+            <button onclick="toggleSetting('${type === 'expiry' ? 'expiryReminders' : 'mealPlanReminders'}')" aria-pressed="${enabled}"
+              class="w-14 h-8 shrink-0 rounded-full border-2 border-[#2c2a29] p-0.5 flex items-center transition-colors ${enabled ? 'bg-[#4ade80] justify-end' : 'bg-[#e7e5e4] justify-start'}"><span class="w-6 h-6 rounded-full border-2 border-[#2c2a29] bg-white block"></span></button>
+          </div>
+          <label class="block text-xs font-bold space-y-1"><span>Frequency</span>
+            <select class="proto-input w-full px-3 py-2 text-sm bg-white dark:bg-[#2f2c2a]" onchange="updateReminderSetting('${prefix}Frequency', this.value)" ${enabled ? '' : 'disabled'}>
+              <option value="daily" ${frequency === 'daily' ? 'selected' : ''}>Daily</option>
+              <option value="weekly" ${frequency === 'weekly' ? 'selected' : ''}>Weekly</option>
+              <option value="custom" ${frequency === 'custom' ? 'selected' : ''}>On a specific date</option>
+            </select>
+          </label>
+          ${frequency === 'weekly' ? `
+            <label class="block text-xs font-bold space-y-1"><span>Day of week</span>
+              <select class="proto-input w-full px-3 py-2 text-sm bg-white dark:bg-[#2f2c2a]" onchange="updateReminderSetting('${prefix}Weekday', this.value)" ${enabled ? '' : 'disabled'}>${weekdayOptions}</select>
+            </label>
+          ` : ''}
+          ${frequency === 'custom' ? `
+            <label class="block text-xs font-bold space-y-1"><span>Date</span>
+              <input type="date" min="${localDateISO()}" value="${escapeHTML(customDate || localDateISO())}" onchange="updateReminderSetting('${prefix}Date', this.value)" class="proto-input w-full px-3 py-2 text-sm bg-white dark:bg-[#2f2c2a]" ${enabled ? '' : 'disabled'} />
+            </label>
+          ` : ''}
+          <label class="flex items-center justify-between gap-3 text-xs font-bold"><span>Reminder time</span>
+            <input type="time" value="${escapeHTML(time || '08:00')}" onchange="updateReminderTime('${prefix}Time', this.value)" class="proto-input px-3 py-2 bg-white dark:bg-[#2f2c2a] text-sm" ${enabled ? '' : 'disabled'} />
+          </label>
+          <p class="text-[10px] font-semibold text-[#78716c] dark:text-[#a8a29e]">${frequency === 'daily' ? 'This reminder is checked every day at the selected time.' : frequency === 'weekly' ? 'This reminder is checked once a week on the selected day and time.' : 'This reminder is checked once on the selected date and time.'}</p>
+        </section>
+      `;
+    }
+
     function renderSettings() {
       const s = state.settings;
       return `
@@ -2309,37 +2716,116 @@
             </div>
           </div>
 
-          <!-- Expiry Reminders -->
-          <div class="p-4 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <span class="text-xl">⏰</span>
-              <div>
-                <div class="font-heading font-bold text-sm">Expiry Reminders</div>
-                <div class="text-[11px] font-semibold text-[#5c5652] dark:text-[#b5ada6]">Alert when food expires soon</div>
-              </div>
-            </div>
-            <button onclick="toggleSetting('expiryReminders')"
-              class="w-14 h-8 rounded-full border-2 border-[#2c2a29] p-0.5 flex items-center transition-colors ${s.expiryReminders ? 'bg-[#4ade80] justify-end' : 'bg-[#e7e5e4] justify-start'}">
-              <span class="w-6 h-6 rounded-full border-2 border-[#2c2a29] bg-white block"></span>
-            </button>
-          </div>
-
-          <!-- Meal Plan Reminders -->
-          <div class="p-4 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <span class="text-xl">📅</span>
-              <div>
-                <div class="font-heading font-bold text-sm">Meal Plan Reminders</div>
-                <div class="text-[11px] font-semibold text-[#5c5652] dark:text-[#b5ada6]">Evening dinner reminders</div>
-              </div>
-            </div>
-            <button onclick="toggleSetting('mealPlanReminders')"
-              class="w-14 h-8 rounded-full border-2 border-[#2c2a29] p-0.5 flex items-center transition-colors ${s.mealPlanReminders ? 'bg-[#4ade80] justify-end' : 'bg-[#e7e5e4] justify-start'}">
-              <span class="w-6 h-6 rounded-full border-2 border-[#2c2a29] bg-white block"></span>
-            </button>
-          </div>
+          ${renderReminderSchedule('expiry', 'Expiry Reminders', 'Remind me about food that needs using', s.expiryReminders, s.expiryReminderFrequency || 'daily', s.expiryReminderWeekday || 'MON', s.expiryReminderDate || localDateISO(), s.expiryReminderTime || '08:00')}
+          ${renderReminderSchedule('meal', 'Meal Plan Reminders', 'Remind me about planned meals', s.mealPlanReminders, s.mealPlanReminderFrequency || 'daily', s.mealPlanReminderWeekday || 'MON', s.mealPlanReminderDate || localDateISO(), s.mealPlanReminderTime || '17:00')}
+        </div>
+        <div class="proto-card bg-[#e0f2fe] dark:bg-[#1a374d] p-4 space-y-2">
+          <div class="font-heading font-bold text-sm text-[#0c4a6e] dark:text-[#e0f2fe]">Browser Notifications</div>
+          <p class="text-[11px] font-semibold text-[#0c4a6e] dark:text-[#bae6fd]">Enable permission to show a browser notification at the selected daily, weekly or custom date/time while this app is open. This browser-only version checks schedules while the page is running; reliable alerts after closing the app require a push service or native app.</p>
+          <button onclick="requestBrowserNotifications()" class="proto-btn-sm w-full py-2 bg-white dark:bg-[#2f2c2a] text-xs">Enable / Check Notification Permission</button>
+          <p id="notification-permission-status" class="text-[10px] font-bold text-[#0c4a6e] dark:text-[#bae6fd]">Permission: ${('Notification' in window) ? Notification.permission : 'not supported in this browser'}</p>
         </div>
       `;
+    }
+
+    function updateReminderTime(key, value) {
+      if (!['expiryReminderTime', 'mealPlanReminderTime'].includes(key) || !/^\d{2}:\d{2}$/.test(value)) return;
+      state.settings[key] = value;
+      // Permit a new notification at the updated time on the same day.
+      const kind = key.startsWith('expiry') ? 'expiry' : 'meal';
+      state.reminderLastSent[kind] = '';
+      saveAppData();
+      showToast(`Reminder time saved: ${value}`);
+    }
+
+    function updateReminderSetting(key, value) {
+      const allowed = {
+        expiryReminderFrequency: ['daily', 'weekly', 'custom'],
+        expiryReminderWeekday: DAYS.map(d => d.key),
+        expiryReminderDate: null,
+        mealPlanReminderFrequency: ['daily', 'weekly', 'custom'],
+        mealPlanReminderWeekday: DAYS.map(d => d.key),
+        mealPlanReminderDate: null
+      };
+      if (!(key in allowed)) return;
+      if (key.endsWith('Frequency') && !allowed[key].includes(value)) return;
+      if (key.endsWith('Weekday') && !allowed[key].includes(value)) return;
+      if (key.endsWith('Date')) {
+        const parsed = new Date(`${value}T00:00:00`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(parsed.getTime()) || value < localDateISO()) {
+          showToast('Choose today or a future date.');
+          render();
+          return;
+        }
+      }
+      state.settings[key] = value;
+      const kind = key.startsWith('expiry') ? 'expiry' : 'meal';
+      state.reminderLastSent[kind] = '';
+      saveAppData();
+      render();
+      showToast('Reminder schedule updated.');
+    }
+
+    async function requestBrowserNotifications() {
+      if (!('Notification' in window)) {
+        showToast('This browser does not support web notifications.');
+        return;
+      }
+      try {
+        const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+        const status = document.getElementById('notification-permission-status');
+        if (status) status.textContent = `Permission: ${permission}`;
+        showToast(permission === 'granted' ? '✓ Browser notifications enabled.' : 'Notifications are not enabled. You can change permission in browser settings.');
+      } catch (error) {
+        console.warn('Notification permission request failed:', error);
+        showToast('Could not request notification permission in this browser.');
+      }
+    }
+
+    function sendReminderNotification(title, body, tag) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification(title, { body, tag }); }
+        catch (error) { showToast(`${title}: ${body}`); }
+      } else if (document.visibilityState === 'visible') {
+        showToast(`${title}: ${body}`);
+      }
+    }
+
+    function reminderScheduleMatches(prefix, now) {
+      const frequency = state.settings[`${prefix}Frequency`] || 'daily';
+      const today = localDateISO(now);
+      if (frequency === 'daily') return true;
+      if (frequency === 'weekly') {
+        const weekday = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][now.getDay()];
+        return weekday === (state.settings[`${prefix}Weekday`] || 'MON');
+      }
+      if (frequency === 'custom') return today === state.settings[`${prefix}Date`];
+      return false;
+    }
+
+    function checkScheduledReminders() {
+      const now = new Date();
+      const today = localDateISO(now);
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const expiryDue = state.settings.expiryReminders && reminderScheduleMatches('expiryReminder', now) && hhmm >= state.settings.expiryReminderTime;
+      if (expiryDue && state.reminderLastSent.expiry !== `${today}@${hhmm}`) {
+        const soon = state.pantry.filter(item => daysUntil(item.expiryDate) <= 3).slice(0, 4);
+        if (soon.length) {
+          const names = [...new Set(soon.map(item => item.name))].join(', ');
+          sendReminderNotification('Time2Cook · Use ingredients soon', `Check these ingredients: ${names}.`, 'time2cook-expiry');
+        }
+        state.reminderLastSent.expiry = `${today}@${hhmm}`;
+        saveAppData();
+      }
+      const mealDue = state.settings.mealPlanReminders && reminderScheduleMatches('mealPlanReminder', now) && hhmm >= state.settings.mealPlanReminderTime;
+      if (mealDue && state.reminderLastSent.meal !== `${today}@${hhmm}`) {
+        const dayKey = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][now.getDay()];
+        const recipeId = state.mealPlan[dayKey];
+        const recipe = recipeId ? state.recipes.find(r => r.id === recipeId) : null;
+        sendReminderNotification('Time2Cook · Meal plan reminder', recipe ? `Today's planned meal: ${recipe.title}.` : 'Check or add a meal to today’s plan.', 'time2cook-meal-plan');
+        state.reminderLastSent.meal = `${today}@${hhmm}`;
+        saveAppData();
+      }
     }
 
     function toggleSetting(key) {
@@ -2357,7 +2843,7 @@
           </div>
           <div>
             <h2 class="font-heading font-bold text-xl text-[#14532d] dark:text-[#bbf7d0]">Smart Meal Planning</h2>
-            <p class="text-xs font-extrabold text-[#166534] dark:text-[#86efac]">For busy households · v1.0 HCI Prototype</p>
+            <p class="text-xs font-extrabold text-[#166534] dark:text-[#86efac]">For busy households · v1.2 HCI Prototype</p>
           </div>
         </div>
 
@@ -2383,6 +2869,7 @@
     // =========================================================================
     function render() {
       try {
+        saveAppData();
         applyThemeAndTextSize();
         renderHeader();
         renderBottomNav();
@@ -2417,7 +2904,10 @@
     }
 
     window.onload = function () {
+      loadAppData();
       render();
+      checkScheduledReminders();
+      window.setInterval(checkScheduledReminders, 15000);
     };
   </script>
 </body>
